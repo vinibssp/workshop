@@ -8,5 +8,4 @@ voz.save("boas_vindas.mp3")
 
 print("Arquivo de áudio 'boas_vindas.mp3' gerado com sucesso.")
 
-from IPython.display import Audio
-Audio("boas_vindas.mp3")
+os.startfile("boas_vindas.mp3")
