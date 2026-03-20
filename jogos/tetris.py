@@ -1,28 +1,25 @@
 import pygame
 import random
 
-# --- Configurações de Design (SENAI 4.0) ---
 LARGURA_TELA = 400
 ALTURA_TELA = 500
 TAMANHO_BLOCO = 30
 COLUNAS = 10
 LINHAS = 15
 
-# Paleta de Cores
-AZUL_SENAI = (10, 47, 80)      # Fundo Industrial
-VERMELHO_SENAI = (237, 28, 36) # Peças Ativas
-BRANCO = (255, 255, 255)       # Grade e Texto
-CIANO = (0, 242, 254)          # Peças Fixas
+AZUL_SENAI = (10, 47, 80)  
+VERMELHO_SENAI = (237, 28, 36) 
+BRANCO = (255, 255, 255)   
+CIANO = (0, 242, 254)   
 
-# --- Formatos das Peças (Tetrominos) ---
 FORMATOS = [
-    [[1, 1, 1, 1]], # I
-    [[1, 1], [1, 1]], # O
-    [[0, 1, 0], [1, 1, 1]], # T
-    [[1, 1, 0], [0, 1, 1]], # S
-    [[0, 1, 1], [1, 1, 0]], # Z
-    [[1, 0, 0], [1, 1, 1]], # L
-    [[0, 0, 1], [1, 1, 1]]  # J
+    [[1, 1, 1, 1]],
+    [[1, 1], [1, 1]],
+    [[0, 1, 0], [1, 1, 1]],
+    [[1, 1, 0], [0, 1, 1]],
+    [[0, 1, 1], [1, 1, 0]],
+    [[1, 0, 0], [1, 1, 1]],
+    [[0, 0, 1], [1, 1, 1]] 
 ]
 
 class Tetris:
@@ -70,14 +67,12 @@ class Tetris:
         else:
             self.fixar_peca()
 
-# --- Inicialização do Pygame ---
 pygame.init()
 tela = pygame.display.set_mode((LARGURA_TELA, ALTURA_TELA))
 pygame.display.set_caption("SENAI 4.0 - Módulos de Produção")
 clock = pygame.time.Clock()
 jogo = Tetris()
 
-# Timer para queda automática
 EVENTO_QUEDA = pygame.USEREVENT + 1
 pygame.time.set_timer(EVENTO_QUEDA, 500)
 
@@ -102,14 +97,12 @@ while executando:
                 if not jogo.validar_movimento(jogo.x, jogo.y, rotacionada):
                     jogo.formato = rotacionada
 
-    # Desenhar Grade e Peças Fixas
     for r in range(LINHAS):
         for c in range(COLUNAS):
             cor = jogo.grade[r][c]
             pygame.draw.rect(tela, cor if cor != (0,0,0) else (15, 55, 90), 
                              (c * TAMANHO_BLOCO + 50, r * TAMANHO_BLOCO + 50, TAMANHO_BLOCO - 1, TAMANHO_BLOCO - 1))
 
-    # Desenhar Peça Ativa
     if not jogo.game_over:
         for r, linha in enumerate(jogo.formato):
             for c, valor in enumerate(linha):
@@ -117,7 +110,6 @@ while executando:
                     pygame.draw.rect(tela, jogo.cor, 
                                      ((jogo.x + c) * TAMANHO_BLOCO + 50, (jogo.y + r) * TAMANHO_BLOCO + 50, TAMANHO_BLOCO - 1, TAMANHO_BLOCO - 1))
 
-    # Interface (Placar)
     fonte = pygame.font.SysFont("Arial", 24, bold=True)
     texto = fonte.render(f"PONTOS: {jogo.pontuacao}", True, BRANCO)
     tela.blit(texto, (20, 10))

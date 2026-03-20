@@ -2,13 +2,11 @@ import pygame
 import sys
 import random
 
-# --- Configurações Visuais e de Sistema ---
 LARGURA_TELA = 800
 ALTURA_TELA = 600
 TAMANHO_TILE = 40
 FPS = 60
 
-# --- Paleta de Cores NEON (SENAI 4.0 Profissional) ---
 PRETO_FUNDO = (10, 10, 15)
 AZUL_GRADE = (20, 40, 60)
 BRANCO_TEXTO = (240, 240, 255)
@@ -31,13 +29,11 @@ def desenhar_gradiente_linear(surface, cor1, cor2, rect):
 class JogoRPGProcedural:
     def __init__(self):
         pygame.init()
-        # Inicia em modo janela
         self.tela = pygame.display.set_mode((LARGURA_TELA, ALTURA_TELA))
         pygame.display.set_caption("SENAI 4.0 - NEON ROGUELIKE")
         self.clock = pygame.time.Clock()
         self.is_fullscreen = False
         
-        # Sistema de Fontes
         font_name = "Consolas" if pygame.font.match_font("Consolas") else None
         self.fonte_titulo = pygame.font.SysFont(font_name, 64, bold=True)
         self.fonte_hud = pygame.font.SysFont(font_name, 26, bold=True)
@@ -51,10 +47,8 @@ class JogoRPGProcedural:
     def alternar_fullscreen(self):
         self.is_fullscreen = not self.is_fullscreen
         if self.is_fullscreen:
-            # Pega a resolução atual do monitor do usuário
             info = pygame.display.Info()
             self.tela = pygame.display.set_mode((info.current_w, info.current_h), pygame.FULLSCREEN)
-            # Redimensiona a área jogável para o centro da tela
             self.offset_x = (info.current_w - LARGURA_TELA) // 2
             self.offset_y = (info.current_h - ALTURA_TELA) // 2
         else:
@@ -77,26 +71,20 @@ class JogoRPGProcedural:
 
         passos_maximos = (cols * linhas) // 3 
 
-        # CORREÇÃO: Escava espaços 2x2 para garantir que você sempre consiga desviar dos inimigos
         for _ in range(passos_maximos):
             dx, dy = random.choice([(0,1), (0,-1), (1,0), (-1,0)])
             nx, ny = x + dx, y + dy
             
-            # Mantém longe das bordas externas
             if 1 <= nx < cols - 2 and 1 <= ny < linhas - 2:
                 x, y = nx, ny
-                # Escava 4 blocos de uma vez (2x2)
                 for i in range(2):
                     for j in range(2):
                         matriz[y+i][x+j] = "."
                         caminho_livre.add((x+j, y+i))
 
-        # Organiza os espaços livres da esquerda para a direita, cima para baixo
         caminho_livre = sorted(list(caminho_livre), key=lambda p: p[0] + p[1])
         
-        # O jogador sempre nasce no começo do labirinto escavado
         px, py = caminho_livre[0]
-        # A saída sempre fica no ponto mais distante escavado
         sx, sy = caminho_livre[-1]
 
         espacos_vazios = [p for p in caminho_livre if p != (px, py) and p != (sx, sy)]
@@ -107,14 +95,12 @@ class JogoRPGProcedural:
                 kx, ky = espacos_vazios.pop()
                 matriz[ky][kx] = "K"
 
-        # Adiciona inimigos
         num_inimigos = self.nivel + 2
         for _ in range(num_inimigos):
             if espacos_vazios:
                 ex, ey = espacos_vazios.pop()
                 matriz[ey][ex] = "E"
 
-        # Constrói os retângulos para colisão (usando offsets para Fullscreen funcionar direito)
         for r in range(linhas):
             for c in range(cols):
                 pos_x = c * TAMANHO_TILE
@@ -129,7 +115,6 @@ class JogoRPGProcedural:
         self.player = pygame.Rect(px * TAMANHO_TILE, py * TAMANHO_TILE, TAMANHO_TILE, TAMANHO_TILE).inflate(-6, -6)
         self.saida = pygame.Rect(sx * TAMANHO_TILE, sy * TAMANHO_TILE, TAMANHO_TILE, TAMANHO_TILE).inflate(-4, -4)
         
-        # Garante que as coordenadas base do mapa estão prontas (offset será aplicado no desenho)
         if not hasattr(self, 'offset_x'):
             self.offset_x = 0
             self.offset_y = 0
@@ -144,7 +129,7 @@ class JogoRPGProcedural:
             
         if any(self.player.colliderect(e) for e in self.inimigos): 
             self.estado = "FIM"
-            self.nivel = 1 # Punição ao morrer: volta ao nível 1
+            self.nivel = 1
         
         for item in self.itens[:]:
             if self.player.colliderect(item):
@@ -157,7 +142,6 @@ class JogoRPGProcedural:
 
     def desenhar_introducao(self):
         self.tela.fill(PRETO_FUNDO)
-        # Aplica o offset para centralizar caso esteja em fullscreen
         cx = self.offset_x + LARGURA_TELA // 2
         cy = self.offset_y
         
@@ -192,7 +176,6 @@ class JogoRPGProcedural:
         self.tela.fill(PRETO_FUNDO)
         ox, oy = self.offset_x, self.offset_y
 
-        # Grade e Paredes
         for x in range(0, LARGURA_TELA, TAMANHO_TILE): pygame.draw.line(self.tela, AZUL_GRADE, (ox + x, oy), (ox + x, oy + ALTURA_TELA))
         for y in range(0, ALTURA_TELA, TAMANHO_TILE): pygame.draw.line(self.tela, AZUL_GRADE, (ox, oy + y), (ox + LARGURA_TELA, oy + y))
         
@@ -201,7 +184,6 @@ class JogoRPGProcedural:
             desenhar_gradiente_linear(self.tela, (30, 50, 70), (15, 25, 35), p_offset)
             pygame.draw.rect(self.tela, (50, 80, 110), p_offset, 2)
 
-        # Saída, Itens, Inimigos e Jogador
         s_offset = self.saida.move(ox, oy)
         pygame.draw.rect(self.tela, VERDE_SISTEMA, s_offset, 2, border_radius=8)
         pygame.draw.rect(self.tela, (10, 40, 20), s_offset.inflate(-4,-4))
@@ -220,7 +202,6 @@ class JogoRPGProcedural:
         pygame.draw.rect(self.tela, CIANO_PLAYER, p_offset, border_radius=5)
         pygame.draw.rect(self.tela, BRANCO_TEXTO, p_offset.inflate(-6, -6), border_radius=2)
 
-        # HUD
         txt_nivel = self.fonte_hud.render(f"NÍVEL: {self.nivel}", True, BRANCO_TEXTO)
         txt_chaves = self.fonte_hud.render(f"DADOS: {self.chaves_coletadas}/{self.chaves_necessarias}", True, AMARELO_DADO)
         self.tela.blit(txt_nivel, (ox + 10, oy + 10))
@@ -246,7 +227,6 @@ class JogoRPGProcedural:
         self.tela.blit(txt, (cx - txt.get_width()//2, cy + ALTURA_TELA//2 - 50))
         self.tela.blit(txt_s, (cx - txt_s.get_width()//2, cy + ALTURA_TELA//2 + 40))
 
-# --- Loop Principal ---
 jogo = JogoRPGProcedural()
 
 while True:
@@ -255,12 +235,11 @@ while True:
             pygame.quit()
             sys.exit()
             
-        # Global Hotkeys (Funcionam em qualquer tela)
         if event.type == pygame.KEYDOWN:
             if event.key == pygame.K_f:
                 jogo.alternar_fullscreen()
             elif event.key == pygame.K_ESCAPE and jogo.is_fullscreen:
-                jogo.alternar_fullscreen() # Esc sai do fullscreen
+                jogo.alternar_fullscreen()
         
         if jogo.estado == "INTRO":
             if event.type == pygame.KEYDOWN and event.key == pygame.K_SPACE:

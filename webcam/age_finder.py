@@ -2,10 +2,8 @@ import cv2
 import threading
 from deepface import DeepFace
 
-# Inicializa a captura da webcam
 cap = cv2.VideoCapture(0)
 
-# Variaveis globais para controlar o processamento paralelo
 resultados = None
 analisando = False
 frame_atual = None
@@ -14,11 +12,9 @@ def processar_ia():
     """Funcao que roda em segundo plano para nao travar o video"""
     global resultados, analisando, frame_atual
     try:
-        # Usa o frame_atual copiado da thread principal
         resultados = DeepFace.analyze(frame_atual, actions=['age', 'gender'], enforce_detection=False, align=True)
     except Exception:
         pass
-    # Libera a flag para a proxima analise
     analisando = False
 
 print("Iniciando a webcam... Pressione 'q' na janela do video para sair.")
@@ -29,32 +25,23 @@ while True:
         print("Erro ao capturar imagem da webcam.")
         break
 
-    # Se a IA estiver livre, envia o frame atual para ser analisado em segundo plano
     if not analisando:
         frame_atual = frame.copy()
         analisando = True
-        # Inicia a thread separada
         threading.Thread(target=processar_ia, daemon=True).start()
 
-    # Se a IA ja retornou algum resultado anterior, desenha na tela continuamente
     if resultados:
         if isinstance(resultados, list):
             res = resultados[0]
         else:
             res = resultados
 
-        # Aplica a compensacao de idade
         idade = max(1, int(res.get('age', 0)) - 5)
-        
-        # genero_dict = res.get('gender', {})
-        # genero = "Mulher" if genero_dict.get('Woman', 0) > genero_dict.get('Man', 0) else "Homem"
 
-        # Captura as probabilidades exatas do dicionario
         genero_dict = res.get('gender', {})
         prob_mulher = genero_dict.get('Woman', 0)
         prob_homem = genero_dict.get('Man', 0)
 
-        # Define o texto mostrando a porcentagem de confianca da IA
         if prob_mulher > prob_homem:
             genero = f"Mulher ({prob_mulher:.0f}%)"
         else:

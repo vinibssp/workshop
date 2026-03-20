@@ -1,21 +1,18 @@
 import pygame
 import sys
 
-# --- Configurações Visuais ---
-LARGURA, ALTURA = 450, 500 # Aumentei 50px para o rodapé de status
+LARGURA, ALTURA = 450, 500
 LINHA_ESPESSURA = 10
 ESPACO = 45
 RAIO_O = 50
 LARGURA_X = 20
 
-# Cores SENAI 4.0
 AZUL_FUNDO = (10, 47, 80)
 BRANCO_SENAI = (255, 255, 255)
 VERMELHO_SENAI = (237, 28, 36)
 CIANO_SENAI = (0, 242, 254)
 CINZA_OVERLAY = (5, 20, 35)
 
-# --- Inicialização ---
 pygame.init()
 tela = pygame.display.set_mode((LARGURA, ALTURA))
 pygame.display.set_caption("SENAI 4.0 - Validação de Sistema")
@@ -29,7 +26,6 @@ mensagem_final = ""
 
 def desenhar_linhas():
     tela.fill(AZUL_FUNDO)
-    # Linhas da Grade
     pygame.draw.line(tela, BRANCO_SENAI, (150, 10), (150, 440), LINHA_ESPESSURA)
     pygame.draw.line(tela, BRANCO_SENAI, (300, 10), (300, 440), LINHA_ESPESSURA)
     pygame.draw.line(tela, BRANCO_SENAI, (10, 150), (440, 150), LINHA_ESPESSURA)
@@ -39,13 +35,11 @@ def desenhar_figuras():
     for linha in range(3):
         for coluna in range(3):
             if tabuleiro[linha][coluna] == 1:
-                # X Vermelho
                 pygame.draw.line(tela, VERMELHO_SENAI, (coluna * 150 + ESPACO, linha * 150 + ESPACO), 
                                  (coluna * 150 + 150 - ESPACO, linha * 150 + 150 - ESPACO), LARGURA_X)
                 pygame.draw.line(tela, VERMELHO_SENAI, (coluna * 150 + ESPACO, linha * 150 + 150 - ESPACO), 
                                  (coluna * 150 + 150 - ESPACO, linha * 150 + ESPACO), LARGURA_X)
             elif tabuleiro[linha][coluna] == 2:
-                # O Ciano
                 pygame.draw.circle(tela, CIANO_SENAI, (int(coluna * 150 + 75), int(linha * 150 + 75)), RAIO_O, LINHA_ESPESSURA)
 
 def verificar_vitoria(j):
@@ -62,20 +56,17 @@ def tabuleiro_cheio():
     return True
 
 def exibir_tela_vitoria(texto, cor):
-    # Desenha um retângulo semi-transparente (Simulado com cor sólida escura no Pygame simples)
     surface_overlay = pygame.Surface((LARGURA, ALTURA))
-    surface_overlay.set_alpha(200) # Transparência
+    surface_overlay.set_alpha(200)
     surface_overlay.fill(CINZA_OVERLAY)
     tela.blit(surface_overlay, (0,0))
 
-    # Mensagens
     txt_vitoria = fonte_grande.render(texto, True, cor)
     txt_reset = fonte.render("Pressione 'R' para Reiniciar", True, BRANCO_SENAI)
     
     tela.blit(txt_vitoria, (LARGURA // 2 - txt_vitoria.get_width() // 2, ALTURA // 2 - 50))
     tela.blit(txt_reset, (LARGURA // 2 - txt_reset.get_width() // 2, ALTURA // 2 + 30))
 
-# --- Loop Principal ---
 desenhar_linhas()
 while True:
     for event in pygame.event.get():

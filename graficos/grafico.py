@@ -1,6 +1,5 @@
 import matplotlib.pyplot as plt
 
-# Simulando dados que um aluno do curso de sábado saberia manipular
 categorias = ['Aluguel', 'Lazer', 'Comida', 'Internet', 'Economia']
 valores = [1200, 450, 800, 150, 500]
 cores = ['#ff9999','#66b3ff','#99ff99','#ffcc99', '#c2c2f0']

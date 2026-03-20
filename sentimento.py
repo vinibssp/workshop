@@ -3,10 +3,8 @@ from deep_translator import GoogleTranslator
 
 def analisar_clima(texto):
     try:
-        # Traduzindo do português para o inglês
         texto_en = GoogleTranslator(source='pt', target='en').translate(texto)
         
-        # Analisando o sentimento com TextBlob
         blob = TextBlob(texto_en)
         polaridade = blob.sentiment.polarity
         
@@ -19,7 +17,6 @@ def analisar_clima(texto):
     except Exception as e:
         return f"Houve um problema na tradução: {e}"
 
-# Teste prático
 frases = [
     "O curso de sábado no SENAI vai ser excelente",
     "Estou preocupado com o prazo do projeto",
