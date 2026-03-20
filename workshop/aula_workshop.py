@@ -14,7 +14,6 @@ if porcentagem > 30:
 else:
     print("Este é um objetivo saudável. Vamos em frente!")
 
-
 # Parte 3: Somando despesas
 total_despesas = 0
 continuar = "s"
