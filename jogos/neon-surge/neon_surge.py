@@ -7,10 +7,15 @@ import time
 import math
 
 # ==========================================
-# 1. CONFIGURAÇÕES INICIAIS
+# 1. CONFIGURAÇÕES INICIAIS E RESOLUÇÃO
 # ==========================================
-LARGURA_TELA = 1280
-ALTURA_TELA = 720
+# Inicia o pygame primeiro para conseguirmos pegar a resolução do monitor
+pygame.init()
+info = pygame.display.Info()
+
+# Define a resolução do jogo sempre para o tamanho exato do PC do jogador
+LARGURA_TELA = info.current_w
+ALTURA_TELA = info.current_h
 FPS = 60
 ARQUIVO_RANKING = "ranking_completo.json"
 
@@ -26,7 +31,6 @@ VERMELHO_SANGUE = (255, 30, 30)
 CINZA_ESCURO = (35, 40, 50)  
 CINZA_CLARO = (200, 200, 210) 
 AZUL_ESCURO = (15, 20, 30)
-# Cor com transparência para painéis (Melhora legibilidade sobre a grade)
 COR_PAINEL = (15, 20, 30, 230) 
 
 # ==========================================
@@ -42,20 +46,17 @@ def desenhar_texto(surface, texto, fonte, cor, x, y, alinhamento="centro"):
     return rect_texto
 
 def desenhar_botao_dinamico(surface, texto, fonte, cor_base, cx, cy, is_hovered):
-    # MELHORIA DE NAVEGAÇÃO: Indicadores visuais claros para o item selecionado
     texto_display = f"> {texto} <" if is_hovered else texto
     cor_texto = PRETO_FUNDO if is_hovered else cor_base
     
     img_texto = fonte.render(texto_display, True, cor_texto)
     rect_texto = img_texto.get_rect(center=(cx, cy))
     
-    # MELHORIA DE MARGEM: Botões um pouco mais largos para respirar
     rect_botao = rect_texto.inflate(80, 40) 
     
     if is_hovered:
         pulso = math.sin(time.time() * 10) * 3
         rect_botao = rect_botao.inflate(pulso, pulso)
-        # Contraste alto quando selecionado
         pygame.draw.rect(surface, cor_base, rect_botao, border_radius=8)
         pygame.draw.rect(surface, BRANCO, rect_botao, 2, border_radius=8)
     else:
@@ -189,6 +190,7 @@ class Inimigo:
         self.estado_investida = "ESPERANDO" 
         self.timer_investida = 0.0
         self.alvo_mira = pygame.math.Vector2(x, y) 
+        self.travado = False # Controle de trava de mira (Kamikaze)
 
         if self.tipo == "quique":
             ang = random.uniform(0, math.pi * 2)
@@ -205,20 +207,28 @@ class Inimigo:
             self.timer_investida += dt
             if self.estado_investida == "ESPERANDO":
                 self.dir = self.dir.lerp(pygame.math.Vector2(0, 0), 0.1) 
-                if self.timer_investida > 1.5: 
+                self.travado = False
+                if self.timer_investida > 1.2: 
                     self.estado_investida = "MIRANDO"
                     self.timer_investida = 0.0
+            
             elif self.estado_investida == "MIRANDO":
-                self.alvo_mira = pygame.math.Vector2(player_pos.x, player_pos.y) 
-                if self.timer_investida > 0.6: 
+                # Segue o jogador pela primeira metade do tempo
+                if self.timer_investida < 0.5:
+                    self.alvo_mira = pygame.math.Vector2(player_pos.x, player_pos.y) 
+                else:
+                    self.travado = True # Trava a mira no último local conhecido
+
+                if self.timer_investida > 0.9: 
                     vec = self.alvo_mira - self.pos
                     if vec.length() > 0:
-                        self.dir = vec.normalize() * (self.vel * 3.5) 
+                        self.dir = vec.normalize() * (self.vel * 4.0) # Investida muito mais rápida
                     self.estado_investida = "ATACANDO"
                     self.timer_investida = 0.0
+            
             elif self.estado_investida == "ATACANDO":
                 lista_particulas.append(Particula(self.pos.x, self.pos.y, LARANJA_NEON))
-                if self.timer_investida > 0.8: 
+                if self.timer_investida > 0.6: 
                     self.estado_investida = "ESPERANDO"
                     self.timer_investida = 0.0
 
@@ -257,8 +267,10 @@ class Inimigo:
         elif self.tipo == "investida": cor_base = LARANJA_NEON
         
         if self.tipo == "investida" and self.estado_investida == "MIRANDO":
-            pygame.draw.line(surface, VERMELHO_SANGUE, self.pos, self.alvo_mira, 2)
-            if self.timer_investida > 0.4: cor_base = BRANCO
+            cor_linha = VERMELHO_SANGUE if not self.travado else BRANCO
+            espessura = 2 if not self.travado else 4
+            pygame.draw.line(surface, cor_linha, self.pos, self.alvo_mira, espessura)
+            if self.travado: cor_base = BRANCO
 
         desenhar_brilho_neon(surface, cor_base, self.pos.x, self.pos.y, self.raio, intensidade=3)
         pygame.draw.circle(surface, cor_base, (int(self.pos.x), int(self.pos.y)), self.raio)
@@ -269,7 +281,6 @@ class Inimigo:
 # ==========================================
 class NeonSurge:
     def __init__(self):
-        pygame.init()
         pygame.mixer.init()
         
         self.volume_musica = 0.4 
@@ -287,17 +298,11 @@ class NeonSurge:
         self.rect_vol_menos = pygame.Rect(0, 0, 35, 35)
         self.rect_vol_mais = pygame.Rect(0, 0, 35, 35)
         
-        info = pygame.display.Info()
-        self.monitor_w = info.current_w
-        self.monitor_h = info.current_h
-        self.is_fullscreen = False
-        self.tela_real = pygame.display.set_mode((LARGURA_TELA, ALTURA_TELA))
+        # Agora inicializa por padrão em Tela Cheia (Borderless Window no tamanho do monitor)
+        self.is_fullscreen = True
+        self.tela_real = pygame.display.set_mode((LARGURA_TELA, ALTURA_TELA), pygame.FULLSCREEN)
         self.tela = pygame.Surface((LARGURA_TELA, ALTURA_TELA))
         pygame.display.set_caption("Neon Surge - Hardcore Edition")
-        
-        self.escala = 1.0
-        self.x_offset = 0
-        self.y_offset = 0
 
         self.clock = pygame.time.Clock()
         self.dt = 0.0 
@@ -320,6 +325,7 @@ class NeonSurge:
         self.nome_jogador = ""
         self.modo_jogo = "" 
         self.fase_atual = 1
+        self.veio_do_game_over = False  
         
         self.botao_selecionado = 0 
         self.botoes_hitboxes = []  
@@ -337,32 +343,25 @@ class NeonSurge:
         self.tempo_global = 0 
         
         self.ranking = self.carregar_ranking()
-        
-        # Variável para rastrear o mouse e evitar que ele roube o foco do teclado desnecessariamente
         self.ultima_pos_mouse = (0, 0)
+        self.ultima_posicao = 0  
+        self.ultimo_tempo = 0.0  
 
     def alternar_tela_cheia(self):
         self.is_fullscreen = not self.is_fullscreen
-        if self.is_fullscreen: self.tela_real = pygame.display.set_mode((self.monitor_w, self.monitor_h), pygame.FULLSCREEN)
-        else: self.tela_real = pygame.display.set_mode((LARGURA_TELA, ALTURA_TELA))
-        self._calcular_escala_tela()
-
-    def _calcular_escala_tela(self):
-        if self.is_fullscreen:
-            self.escala = min(self.monitor_w / LARGURA_TELA, self.monitor_h / ALTURA_TELA)
-            nova_larg = int(LARGURA_TELA * self.escala)
-            nova_alt = int(ALTURA_TELA * self.escala)
-            self.x_offset = (self.monitor_w - nova_larg) // 2
-            self.y_offset = (self.monitor_h - nova_alt) // 2
-        else:
-            self.escala = 1.0
-            self.x_offset = 0
-            self.y_offset = 0
+        if self.is_fullscreen: 
+            self.tela_real = pygame.display.set_mode((LARGURA_TELA, ALTURA_TELA), pygame.FULLSCREEN)
+        else: 
+            # Em modo janela, usa 80% da tela para não cortar as margens na barra de tarefas
+            win_w, win_h = int(LARGURA_TELA * 0.8), int(ALTURA_TELA * 0.8)
+            self.tela_real = pygame.display.set_mode((win_w, win_h))
 
     def obter_posicao_mouse(self):
         mx, my = pygame.mouse.get_pos()
-        mx = (mx - self.x_offset) / self.escala
-        my = (my - self.y_offset) / self.escala # Correção no eixo Y
+        # Ajusta a escala do mouse se estiver em modo janela (80%)
+        if not self.is_fullscreen:
+            mx = mx / 0.8
+            my = my / 0.8
         return mx, my
         
     def alterar_volume(self, delta):
@@ -394,7 +393,7 @@ class NeonSurge:
 
     def salvar_ranking(self, modo, tempo):
         tempo_str = f"{tempo:.1f}"
-        novo_registro = {"nome": self.nome_jogador, "tempo": float(tempo_str)}
+        novo_registro = {"nome": self.nome_jogador, "tempo": float(tempo_str), "id": time.time()}
         
         if modo == "CORRIDA": chave_modo = "Corrida"
         elif modo == "CORRIDA_HARDCORE": chave_modo = "Corrida_Hardcore"
@@ -404,9 +403,14 @@ class NeonSurge:
         self.ranking[chave_modo].append(novo_registro)
         
         if chave_modo in ["Corrida", "Corrida_Hardcore"]: 
-            self.ranking[chave_modo] = sorted(self.ranking[chave_modo], key=lambda x: x["tempo"])[:5]
+            self.ranking[chave_modo] = sorted(self.ranking[chave_modo], key=lambda x: x["tempo"])
         else: 
-            self.ranking[chave_modo] = sorted(self.ranking[chave_modo], key=lambda x: x["tempo"], reverse=True)[:5]
+            self.ranking[chave_modo] = sorted(self.ranking[chave_modo], key=lambda x: x["tempo"], reverse=True)
+            
+        self.ultima_posicao = self.ranking[chave_modo].index(novo_registro) + 1
+        self.ultimo_tempo = float(tempo_str)
+        
+        self.ranking[chave_modo] = self.ranking[chave_modo][:50]
             
         with open(ARQUIVO_RANKING, 'w') as f: json.dump(self.ranking, f, indent=4)
 
@@ -509,8 +513,9 @@ class NeonSurge:
         if self.modo_jogo == "CORRIDA": 
             self.iniciar_fase() 
         elif self.modo_jogo == "CORRIDA_HARDCORE":
-            self.fase_atual = 1 
-            self.iniciar_fase()
+            self.salvar_ranking(self.modo_jogo, self.tempo_corrida)
+            self.estado = "RANKING"
+            self.botao_selecionado = 0
         elif self.modo_jogo in ["SOBREVIVENCIA", "HARDCORE"]:
             self.salvar_ranking(self.modo_jogo, self.tempo_sobrevivencia)
             self.estado = "RANKING"
@@ -523,7 +528,6 @@ class NeonSurge:
         y_painel = ALTURA_TELA - altura_painel - 20   
         
         rect_painel = pygame.Rect(x_painel, y_painel, largura_painel, altura_painel)
-        # Transparência no controle de volume
         surf_vol = criar_painel_transparente(largura_painel, altura_painel)
         self.tela.blit(surf_vol, (x_painel, y_painel))
         
@@ -557,7 +561,6 @@ class NeonSurge:
     def desenhar(self):
         mx, my = self.obter_posicao_mouse()
         
-        # MELHORIA DE NAVEGAÇÃO: Atualiza botão selecionado pelo mouse APENAS se o mouse se moveu
         if (mx, my) != self.ultima_pos_mouse:
             for i, btn in enumerate(self.botoes_hitboxes):
                 if btn.collidepoint(mx, my): 
@@ -567,11 +570,10 @@ class NeonSurge:
         cx, cy = LARGURA_TELA // 2, ALTURA_TELA // 2
         self.botoes_hitboxes = []
 
-        if self.estado in ["INPUT_NOME", "MENU_MODO", "TELA_INFO_MODOS", "TELA_HOTKEYS", "TELA_INIMIGOS", "RANKING"]:
+        if self.estado in ["INPUT_NOME", "MENU_MODO", "TELA_INFO_MODOS", "TELA_HOTKEYS", "TELA_INIMIGOS", "RANKING", "PERGUNTA_MODO"]:
             desenhar_fundo_cyberpunk(self.tela, self.tempo_global)
             self.desenhar_controle_volume(mx, my)
-            # Destaque para o botão de voltar
-            if self.estado in ["MENU_MODO", "TELA_INFO_MODOS", "TELA_HOTKEYS", "TELA_INIMIGOS"]:
+            if self.estado in ["MENU_MODO", "TELA_INFO_MODOS", "TELA_HOTKEYS", "TELA_INIMIGOS", "PERGUNTA_MODO"]:
                 pygame.draw.rect(self.tela, CINZA_ESCURO, (20, 20, 140, 40), border_radius=5)
                 desenhar_texto(self.tela, "< ESC VOLTAR", self.fonte_texto, BRANCO, 90, 40, alinhamento="centro")
 
@@ -590,10 +592,18 @@ class NeonSurge:
             btn_rect = desenhar_botao_dinamico(self.tela, "CONFIRMAR DADOS", self.fonte_texto, VERDE_NEON, cx, cy + 180, self.botao_selecionado == 0)
             self.botoes_hitboxes.append(btn_rect)
 
+        elif self.estado == "PERGUNTA_MODO":
+            desenhar_texto(self.tela, "NOVO PILOTO REGISTRADO", self.fonte_titulo, VERDE_NEON, cx, cy - 100)
+            
+            modo_formatado = self.modo_jogo.replace('_', ' ')
+            btn_manter_modo = desenhar_botao_dinamico(self.tela, f"CONTINUAR EM: {modo_formatado}", self.fonte_sub, CIANO_NEON, cx, cy + 30, self.botao_selecionado == 0)
+            btn_mudar_modo = desenhar_botao_dinamico(self.tela, "ESCOLHER NOVO MODO", self.fonte_sub, ROSA_NEON, cx, cy + 120, self.botao_selecionado == 1)
+            
+            self.botoes_hitboxes.extend([btn_manter_modo, btn_mudar_modo])
+
         elif self.estado == "MENU_MODO":
             desenhar_texto(self.tela, "SISTEMA PRINCIPAL", self.fonte_titulo, BRANCO, cx, cy - 230)
             
-            # Margens maiores entre os botões de menu
             btn_corrida = desenhar_botao_dinamico(self.tela, "CORRIDA (SPEEDRUN)", self.fonte_sub, CIANO_NEON, cx, cy - 110, self.botao_selecionado == 0)
             btn_corrida_hard = desenhar_botao_dinamico(self.tela, "CORRIDA HARDCORE (PERMADEATH)", self.fonte_sub, CIANO_NEON, cx, cy - 40, self.botao_selecionado == 1)
             btn_sobre = desenhar_botao_dinamico(self.tela, "SOBREVIVÊNCIA (INFINITO)", self.fonte_sub, ROSA_NEON, cx, cy + 30, self.botao_selecionado == 2)
@@ -601,14 +611,12 @@ class NeonSurge:
             btn_info = desenhar_botao_dinamico(self.tela, "? ENTENDER OS MODOS ?", self.fonte_sub, AMARELO_DADO, cx, cy + 190, self.botao_selecionado == 4)
             
             self.botoes_hitboxes.extend([btn_corrida, btn_corrida_hard, btn_sobre, btn_hard, btn_info])
-            
             desenhar_texto(self.tela, "Navegue com Mouse ou Setas + Enter", self.fonte_texto, CINZA_CLARO, cx, ALTURA_TELA - 40)
 
         elif self.estado == "TELA_INFO_MODOS":
             desenhar_texto(self.tela, "MANUAL DOS MODOS DE JOGO", self.fonte_titulo, AMARELO_DADO, cx, 60)
             
-            # Painel com transparência e margens internas maiores
-            largura_painel, altura_painel = 1150, 460
+            largura_painel, altura_painel = min(1150, LARGURA_TELA - 40), min(460, ALTURA_TELA - 200)
             surf_painel = criar_painel_transparente(largura_painel, altura_painel)
             
             painel_rect = pygame.Rect(0, 0, largura_painel, altura_painel)
@@ -646,7 +654,7 @@ class NeonSurge:
                 ("TECLA F11", "Ativar/Desativar Tela Cheia")
             ]
             for i, (tecla, desc) in enumerate(comandos):
-                y_pos = 240 + (i * 70) # Margem aumentada
+                y_pos = 240 + (i * 70) 
                 desenhar_texto(self.tela, tecla, self.fonte_sub, CIANO_NEON, cx - 40, y_pos, alinhamento="direita")
                 desenhar_texto(self.tela, "- " + desc, self.fonte_texto, BRANCO, cx + 40, y_pos, alinhamento="esquerda")
                 
@@ -656,7 +664,7 @@ class NeonSurge:
         elif self.estado == "TELA_INIMIGOS":
             desenhar_texto(self.tela, "ARQUIVO DE AMEAÇAS", self.fonte_titulo, VERMELHO_SANGUE, cx, 60)
             
-            largura_painel, altura_painel = 1100, 480
+            largura_painel, altura_painel = min(1100, LARGURA_TELA - 40), min(480, ALTURA_TELA - 200)
             surf_painel = criar_painel_transparente(largura_painel, altura_painel)
             
             painel_rect = pygame.Rect(0, 0, largura_painel, altura_painel)
@@ -750,17 +758,27 @@ class NeonSurge:
                 self.botoes_hitboxes.append(btn_sair)
 
         elif self.estado == "RANKING":
-            titulo = f"SISTEMA {self.modo_jogo.replace('_', ' ')}" 
+            titulo = f"GAME OVER - {self.modo_jogo.replace('_', ' ')}" 
             cor_titulo = VERMELHO_SANGUE if "HARDCORE" in self.modo_jogo else (VERDE_NEON if "CORRIDA" in self.modo_jogo else ROSA_NEON)
-            desenhar_texto(self.tela, titulo, self.fonte_titulo, cor_titulo, cx, 80)
+            desenhar_texto(self.tela, titulo, self.fonte_titulo, cor_titulo, cx, 50)
             
-            largura_rank, altura_rank = 700, 380
+            largura_rank, altura_rank = 700, 410
             surf_rank = criar_painel_transparente(largura_rank, altura_rank)
             rect_ranking = pygame.Rect(0, 0, largura_rank, altura_rank)
-            rect_ranking.center = (cx, cy)
+            rect_ranking.center = (cx, cy - 50)
             
             self.tela.blit(surf_rank, rect_ranking.topleft)
-            desenhar_texto(self.tela, f"--- TOP 5 {self.modo_jogo.replace('_', ' ')} ---", self.fonte_sub, CIANO_NEON, cx, rect_ranking.top + 40)
+            
+            # --- INFO DA PARTIDA ATUAL ---
+            desenhar_texto(self.tela, "DESEMPENHO DA MISSÃO:", self.fonte_sub, VERDE_NEON, cx, rect_ranking.top + 25)
+            texto_desempenho = f"Tempo: {self.ultimo_tempo:.1f}s    |    Sua Posição: {self.ultima_posicao}º Lugar"
+            desenhar_texto(self.tela, texto_desempenho, self.fonte_sub, BRANCO, cx, rect_ranking.top + 60)
+            
+            # Linha divisória
+            pygame.draw.line(self.tela, CINZA_ESCURO, (rect_ranking.left + 50, rect_ranking.top + 95), (rect_ranking.right - 50, rect_ranking.top + 95), 2)
+            
+            # --- TOP 5 ---
+            desenhar_texto(self.tela, f"--- TOP 5 {self.modo_jogo.replace('_', ' ')} ---", self.fonte_sub, CIANO_NEON, cx, rect_ranking.top + 130)
             
             if self.modo_jogo == "CORRIDA": chave_modo = "Corrida"
             elif self.modo_jogo == "CORRIDA_HARDCORE": chave_modo = "Corrida_Hardcore"
@@ -768,32 +786,47 @@ class NeonSurge:
             else: chave_modo = "Hardcore"
             top5 = self.ranking.get(chave_modo, [])
             
-            for i, reg in enumerate(top5):
-                cor = AMARELO_DADO if reg['nome'] == self.nome_jogador else BRANCO
-                y_pos = rect_ranking.top + 110 + (i * 55)
-                desenhar_texto(self.tela, f"{i+1}º {reg['nome']}", self.fonte_sub, cor, rect_ranking.left + 60, y_pos, alinhamento="esquerda")
-                desenhar_texto(self.tela, f"{reg['tempo']:.1f}s", self.fonte_sub, cor, rect_ranking.right - 60, y_pos, alinhamento="direita")
+            for i, reg in enumerate(top5[:5]):
+                cor = AMARELO_DADO if reg.get('id', 0) == self.ranking[chave_modo][self.ultima_posicao-1].get('id', 0) else BRANCO
+                y_pos = rect_ranking.top + 180 + (i * 40)
+                desenhar_texto(self.tela, f"{i+1}º {reg['nome']}", self.fonte_sub, cor, rect_ranking.left + 80, y_pos, alinhamento="esquerda")
+                desenhar_texto(self.tela, f"{reg['tempo']:.1f}s", self.fonte_sub, cor, rect_ranking.right - 80, y_pos, alinhamento="direita")
             
-            btn_prox = desenhar_botao_dinamico(self.tela, "NOVA PARTIDA / MANTER PILOTO", self.fonte_sub, CIANO_NEON, cx, cy + 280, self.botao_selecionado == 0)
-            self.botoes_hitboxes.append(btn_prox)
+            btn_replay = desenhar_botao_dinamico(self.tela, "JOGAR NOVAMENTE (MESMO MODO)", self.fonte_sub, VERDE_NEON, cx, rect_ranking.bottom + 40, self.botao_selecionado == 0)
+            btn_manter = desenhar_botao_dinamico(self.tela, "MANTER PILOTO (MUDAR MODO)", self.fonte_sub, CIANO_NEON, cx, rect_ranking.bottom + 110, self.botao_selecionado == 1)
+            btn_novo = desenhar_botao_dinamico(self.tela, "CRIAR NOVO PILOTO", self.fonte_sub, ROSA_NEON, cx, rect_ranking.bottom + 180, self.botao_selecionado == 2)
+            
+            self.botoes_hitboxes.extend([btn_replay, btn_manter, btn_novo])
 
         self.tela.blit(self.crt_overlay, (0, 0))
 
         if self.is_fullscreen:
-            tela_redimensionada = pygame.transform.scale(self.tela, (int(LARGURA_TELA * self.escala), int(ALTURA_TELA * self.escala)))
-            self.tela_real.fill((0, 0, 0)) 
-            self.tela_real.blit(tela_redimensionada, (self.x_offset, self.y_offset))
-        else:
             self.tela_real.blit(self.tela, (0, 0))
+        else:
+            # Pega o novo tamanho da janela caso tenha mudado via alternar_tela_cheia
+            w, h = self.tela_real.get_size()
+            tela_redimensionada = pygame.transform.scale(self.tela, (w, h))
+            self.tela_real.blit(tela_redimensionada, (0, 0))
 
         pygame.display.flip()
 
     def acionar_botao(self):
         if self.estado == "INPUT_NOME" and self.botao_selecionado == 0:
             if len(self.nome_jogador) > 0: 
-                self.estado = "MENU_MODO"
+                if self.veio_do_game_over and self.modo_jogo != "":
+                    self.estado = "PERGUNTA_MODO"
+                else:
+                    self.estado = "MENU_MODO"
                 self.botao_selecionado = 0
                 
+        elif self.estado == "PERGUNTA_MODO":
+            self.veio_do_game_over = False
+            if self.botao_selecionado == 0:
+                self.estado = "TELA_INIMIGOS" 
+            elif self.botao_selecionado == 1:
+                self.estado = "MENU_MODO"
+            self.botao_selecionado = 0
+
         elif self.estado == "MENU_MODO":
             if self.botao_selecionado == 0: self.modo_jogo = "CORRIDA"
             elif self.botao_selecionado == 1: self.modo_jogo = "CORRIDA_HARDCORE"
@@ -825,12 +858,19 @@ class NeonSurge:
                 self.estado = "MENU_MODO"
                 self.botao_selecionado = 0
                 
-        elif self.estado == "RANKING" and self.botao_selecionado == 0:
-            self.estado = "INPUT_NOME"
+        elif self.estado == "RANKING":
+            if self.botao_selecionado == 0: # JOGAR NOVAMENTE
+                self.fase_atual = 1
+                self.iniciar_fase()
+            elif self.botao_selecionado == 1: # MANTER PILOTO (MUDAR MODO)
+                self.estado = "MENU_MODO"
+            elif self.botao_selecionado == 2: # NOVO PILOTO
+                self.estado = "INPUT_NOME"
+                self.nome_jogador = ""
+                self.veio_do_game_over = True
+            self.botao_selecionado = 0
 
     def executar(self):
-        self._calcular_escala_tela() 
-        
         while True:
             self.tempo_global = time.time()
             self.dt = self.clock.tick(FPS) / 1000.0 
@@ -849,6 +889,7 @@ class NeonSurge:
                         elif self.estado == "TELA_INFO_MODOS": self.estado = "MENU_MODO"
                         elif self.estado == "TELA_HOTKEYS": self.estado = "MENU_MODO"
                         elif self.estado == "TELA_INIMIGOS": self.estado = "TELA_HOTKEYS"
+                        elif self.estado == "PERGUNTA_MODO": self.estado = "INPUT_NOME"
                         elif self.estado == "JOGANDO":
                             self.estado = "PAUSA"
                             self.botao_selecionado = 0
